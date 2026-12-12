@@ -61,6 +61,11 @@ export interface GameData {
   answerQuestion: (questionId: string, answer: "yes" | "no") => void;
   makeGuess: (characterId: string) => void;
   requestRematch: () => void;
+  // ArcadeKit handoff: "loading" while the room is made, "failed" if it could not be
+  arcadekitHandoff: "idle" | "loading" | "failed";
+  // Set when the opponent moved to ArcadeKit and invited this player
+  arcadekitInvite: { fromName: string; url: string } | null;
+  goToArcadeKit: () => void;
 }
 
 export function useGameState(): GameData {
@@ -90,6 +95,8 @@ export function useGameState(): GameData {
   const [wasCorrect, setWasCorrect] = useState<boolean | null>(null);
   const [rematchRequested, setRematchRequested] = useState(false);
   const [opponentWantsRematch, setOpponentWantsRematch] = useState(false);
+  const [arcadekitHandoff, setArcadekitHandoff] = useState<"idle" | "loading" | "failed">("idle");
+  const [arcadekitInvite, setArcadekitInvite] = useState<{ fromName: string; url: string } | null>(null);
 
   const socketRef = useRef(getSocket());
   const hasConnectedOnce = useRef(false);
@@ -218,6 +225,8 @@ export function useGameState(): GameData {
       setWasCorrect(null);
       setRematchRequested(false);
       setOpponentWantsRematch(false);
+      setArcadekitHandoff("idle");
+      setArcadekitInvite(null);
     });
 
     socket.on("question-asked", ({ question }) => {
@@ -254,6 +263,18 @@ export function useGameState(): GameData {
 
     socket.on("rematch-requested", () => {
       setOpponentWantsRematch(true);
+    });
+
+    socket.on("arcadekit-handoff-ready", ({ url }) => {
+      window.location.assign(url);
+    });
+
+    socket.on("arcadekit-handoff-failed", () => {
+      setArcadekitHandoff("failed");
+    });
+
+    socket.on("arcadekit-invite", (invite) => {
+      setArcadekitInvite(invite);
     });
 
     socket.on("game-restarted", ({ secretCharacter, currentTurn: ct, players: p, settings: s }) => {
@@ -313,6 +334,9 @@ export function useGameState(): GameData {
       socket.off("question-answered");
       socket.off("game-over");
       socket.off("rematch-requested");
+      socket.off("arcadekit-handoff-ready");
+      socket.off("arcadekit-handoff-failed");
+      socket.off("arcadekit-invite");
       socket.off("game-restarted");
       socket.off("player-disconnected");
       socket.off("player-reconnected");
@@ -388,6 +412,13 @@ export function useGameState(): GameData {
     }
   }, [roomCode]);
 
+  const goToArcadeKit = useCallback(() => {
+    if (roomCode) {
+      setArcadekitHandoff("loading");
+      socketRef.current.emit("arcadekit-handoff", { roomCode });
+    }
+  }, [roomCode]);
+
   return {
     screenState,
     roomCode,
@@ -423,5 +454,8 @@ export function useGameState(): GameData {
     answerQuestion,
     makeGuess,
     requestRematch,
+    arcadekitHandoff,
+    arcadekitInvite,
+    goToArcadeKit,
   };
 }
