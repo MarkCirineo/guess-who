@@ -60,6 +60,43 @@ function emitToPlayer(io, playerId, event, data) {
 }
 
 // ============================================
+// ArcadeKit handoff
+// ============================================
+// After a game, either player can move both of them into a fresh Rule Out
+// room on ArcadeKit. This server asks ArcadeKit for the room (server to
+// server, so no CORS), sends the clicker straight there, and invites the
+// opponent. Each player's name rides in the URL #fragment so ArcadeKit can
+// join them without a name form, and it never reaches a server log.
+
+const ARCADEKIT_URL = (process.env.ARCADEKIT_URL || "https://arcadekit.games").replace(/\/+$/, "");
+
+async function createArcadeKitRoom() {
+  const res = await fetch(`${ARCADEKIT_URL}/api/rooms/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gameId: "rule-out" }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`ArcadeKit answered ${res.status}`);
+  const { roomCode } = await res.json();
+  if (typeof roomCode !== "string" || !/^[A-Z0-9]{4}$/i.test(roomCode)) {
+    throw new Error("ArcadeKit sent no room code");
+  }
+  return roomCode.toUpperCase();
+}
+
+/** role: "started" (clicked the button) or "invited" (joined from the prompt) */
+function arcadeKitRoomUrl(roomCode, playerName, role) {
+  const query = new URLSearchParams({
+    utm_source: "playguesswho",
+    utm_medium: "handoff",
+    utm_content: role,
+  });
+  const fragment = new URLSearchParams({ handoff: "1", name: playerName });
+  return `${ARCADEKIT_URL}/room/${roomCode}?${query}#${fragment}`;
+}
+
+// ============================================
 // Room Management
 // ============================================
 
@@ -133,6 +170,10 @@ function getPublicGameState(room) {
 }
 
 function startGame(room) {
+  // A new game gets its own ArcadeKit handoff
+  room.arcadekitRoom = null;
+  room.arcadekitInvited = false;
+
   // Shuffle characters and assign one to each player
   const shuffled = [...characters].sort(() => Math.random() - 0.5);
   const playerIds = Array.from(room.players.keys());
@@ -656,6 +697,42 @@ app.prepare().then(async () => {
       }
 
       saveRoom(room);
+    });
+
+    // ---- ARCADEKIT HANDOFF ----
+    socket.on("arcadekit-handoff", async ({ roomCode }) => {
+      const room = rooms.get(roomCode);
+      const playerId = socketToPlayer.get(socket.id);
+      if (!room || room.state !== 'finished' || !playerId || !room.players.has(playerId)) return;
+
+      try {
+        // One ArcadeKit room per finished game, even if both players click
+        // (in memory only: a restart before the opponent joins just makes a new one)
+        room.arcadekitRoom ??= createArcadeKitRoom();
+        const akCode = await room.arcadekitRoom;
+        const me = room.players.get(playerId);
+
+        socket.emit("arcadekit-handoff-ready", {
+          url: arcadeKitRoomUrl(akCode, me.name, "started"),
+        });
+
+        if (!room.arcadekitInvited) {
+          room.arcadekitInvited = true;
+          const otherId = Array.from(room.players.keys()).find(id => id !== playerId);
+          const other = otherId && room.players.get(otherId);
+          if (other) {
+            emitToPlayer(io, otherId, "arcadekit-invite", {
+              fromName: me.name,
+              url: arcadeKitRoomUrl(akCode, other.name, "invited"),
+            });
+          }
+        }
+        console.log(`[handoff] Room ${roomCode} → ArcadeKit room ${akCode}`);
+      } catch (err) {
+        room.arcadekitRoom = null;
+        console.error(`[handoff] Room ${roomCode}: ${err.message}`);
+        socket.emit("arcadekit-handoff-failed", {});
+      }
     });
 
     // ---- DISCONNECT ----

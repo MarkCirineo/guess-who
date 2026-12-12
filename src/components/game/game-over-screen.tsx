@@ -1,13 +1,89 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { GameData } from "@/hooks/use-game-state";
-import {
-  COMING_SOON_FEATURES,
-  PACKS_EVENT,
-  comingSoonUrl,
-  packsUrl,
-} from "@/lib/arcadekit";
+import { COMING_SOON_FEATURES, comingSoonUrl } from "@/lib/arcadekit";
+
+const cardStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: "0.25rem",
+  width: "100%",
+  padding: "0.8rem",
+  borderRadius: "0.75rem",
+  background: "hsla(35, 80%, 50%, 0.08)",
+  border: "1px solid hsla(35, 80%, 50%, 0.2)",
+  fontSize: "0.9rem",
+  fontFamily: "inherit",
+  color: "hsl(35, 80%, 65%)",
+  textDecoration: "none",
+  textAlign: "center",
+  cursor: "pointer",
+  transition: "all 0.2s ease",
+};
+
+/**
+ * Moves both players into a fresh Rule Out room on ArcadeKit: the clicker
+ * goes straight there, the opponent gets an invite card in its place.
+ */
+function ArcadeKitRematch({ game }: { game: GameData }) {
+  const invite = game.arcadekitInvite;
+  const opponentHere = game.opponent?.connected !== false;
+
+  if (invite) {
+    return (
+      <a
+        href={invite.url}
+        style={{
+          ...cardStyle,
+          background: "hsla(35, 80%, 50%, 0.16)",
+          border: "1px solid hsla(35, 80%, 50%, 0.45)",
+        }}
+        id="arcadekit-handoff-join"
+        data-umami-event="arcadekit-handoff-join"
+      >
+        <span style={{ fontSize: "0.8rem", opacity: 0.85 }}>
+          🎨 {invite.fromName} started a rematch with new boards
+        </span>
+        <span style={{ fontWeight: 700, fontSize: "1rem" }}>
+          Join {invite.fromName} on ArcadeKit →
+        </span>
+      </a>
+    );
+  }
+
+  const loading = game.arcadekitHandoff === "loading";
+  return (
+    <button
+      type="button"
+      onClick={game.goToArcadeKit}
+      disabled={loading}
+      style={{ ...cardStyle, opacity: loading ? 0.7 : 1 }}
+      id="arcadekit-handoff"
+      data-umami-event="arcadekit-handoff"
+      onMouseEnter={(e) => {
+        e.currentTarget.style.background = "hsla(35, 80%, 50%, 0.15)";
+        e.currentTarget.style.borderColor = "hsla(35, 80%, 50%, 0.35)";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = "hsla(35, 80%, 50%, 0.08)";
+        e.currentTarget.style.borderColor = "hsla(35, 80%, 50%, 0.2)";
+      }}
+    >
+      <span style={{ fontWeight: 700 }}>
+        {loading ? "Setting up your room…" : "🎨 Rematch with new boards on ArcadeKit →"}
+      </span>
+      <span style={{ fontSize: "0.75rem", opacity: 0.8 }}>
+        {game.arcadekitHandoff === "failed"
+          ? "Couldn't set that up. Tap to try again."
+          : opponentHere && game.opponent
+            ? `Monsters, dogs, fantasy & more · ${game.opponent.name} comes with you`
+            : "Monsters, dogs, fantasy & more"}
+      </span>
+    </button>
+  );
+}
 
 export default function GameOverScreen({ game }: { game: GameData }) {
   const confettiRef = useRef(false);
@@ -225,7 +301,7 @@ export default function GameOverScreen({ game }: { game: GameData }) {
           </button>
         </div>
 
-        {/* ArcadeKit CTAs: live board packs + coming-soon custom boards */}
+        {/* ArcadeKit CTAs: rematch on new boards (both players) + coming-soon custom boards */}
         <div
           className="animate-fade-in"
           style={{
@@ -237,45 +313,7 @@ export default function GameOverScreen({ game }: { game: GameData }) {
             animationFillMode: "both",
           }}
         >
-          <a
-            href={packsUrl("game-over")}
-            target="_blank"
-            rel="noopener"
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "0.2rem",
-              padding: "0.7rem",
-              borderRadius: "0.75rem",
-              background: "hsla(35, 80%, 50%, 0.08)",
-              border: "1px solid hsla(35, 80%, 50%, 0.15)",
-              fontSize: "0.85rem",
-              color: "hsl(35, 80%, 65%)",
-              textDecoration: "none",
-              textAlign: "center",
-              transition: "all 0.2s ease",
-            }}
-            id="play-packs-gameover"
-            data-umami-event={PACKS_EVENT}
-            data-umami-event-location="game-over"
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = "hsla(35, 80%, 50%, 0.15)";
-              e.currentTarget.style.borderColor = "hsla(35, 80%, 50%, 0.3)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "hsla(35, 80%, 50%, 0.08)";
-              e.currentTarget.style.borderColor = "hsla(35, 80%, 50%, 0.15)";
-            }}
-          >
-            <span>
-              🎨 <span style={{ fontWeight: 600 }}>Play with themed boards on ArcadeKit</span>{" "}
-              <span style={{ fontSize: "0.75rem", opacity: 0.6 }}>→</span>
-            </span>
-            <span style={{ fontSize: "0.75rem", opacity: 0.75 }}>
-              Monster Mash (free with an account), Dogs, Fantasy
-            </span>
-          </a>
+          <ArcadeKitRematch game={game} />
           <div
             style={{
               display: "flex",

@@ -125,6 +125,11 @@ export interface ServerToClientEvents {
     settings: GameSettings;
   }) => void;
   'error': (data: { message: string }) => void;
+  /** Your ArcadeKit room is ready: go to url */
+  'arcadekit-handoff-ready': (data: { url: string }) => void;
+  'arcadekit-handoff-failed': (data: Record<string, never>) => void;
+  /** Your opponent moved to ArcadeKit and invited you */
+  'arcadekit-invite': (data: { fromName: string; url: string }) => void;
   'room-state': (data: {
     gameState: GameState;
     secretCharacter: Character | null;
@@ -143,4 +148,5 @@ export interface ClientToServerEvents {
   'toggle-card': (data: { roomCode: string; characterId: string }) => void;
   'final-guess': (data: { roomCode: string; characterId: string }) => void;
   'rematch': (data: { roomCode: string }) => void;
+  'arcadekit-handoff': (data: { roomCode: string }) => void;
 }
