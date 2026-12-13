@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { PACKS_EVENT, packsUrl } from "@/lib/arcadekit";
+import { HOST_ON_ARCADEKIT_EVENT, PACKS_EVENT, packsUrl } from "@/lib/arcadekit";
 
 /** Interactive create/join card on the homepage. */
 export default function HomeActions() {
@@ -13,6 +13,7 @@ export default function HomeActions() {
   const [roomCode, setRoomCode] = useState("");
   const [error, setError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [isHostingOnArcadeKit, setIsHostingOnArcadeKit] = useState(false);
 
   const handleCreate = useCallback(() => {
     if (!playerName.trim()) {
@@ -24,6 +25,30 @@ export default function HomeActions() {
     sessionStorage.setItem("gw-player-name", playerName.trim());
     router.push("/room/new");
   }, [playerName, router]);
+
+  // Same game with themed boards: a fresh Rule Out room on ArcadeKit,
+  // joined straight away under the name typed here
+  const handleCreateOnArcadeKit = async () => {
+    if (!playerName.trim()) {
+      setError("Enter your name");
+      return;
+    }
+    setIsHostingOnArcadeKit(true);
+    setError("");
+    try {
+      const res = await fetch("/api/arcadekit-room", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: playerName.trim() }),
+      });
+      const data: { url?: string; error?: string } = await res.json();
+      if (!data.url) throw new Error(data.error ?? "Couldn't reach ArcadeKit.");
+      window.location.assign(data.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't reach ArcadeKit.");
+      setIsHostingOnArcadeKit(false);
+    }
+  };
 
   const handleJoin = () => {
     if (!playerName.trim()) {
@@ -156,6 +181,33 @@ export default function HomeActions() {
               )}
             </button>
           </div>
+          <button
+            type="button"
+            onClick={handleCreateOnArcadeKit}
+            disabled={isHostingOnArcadeKit || isCreating}
+            style={{
+              background: "hsla(35, 80%, 50%, 0.08)",
+              border: "1px solid hsla(35, 80%, 50%, 0.25)",
+              borderRadius: "0.75rem",
+              padding: "0.75rem",
+              color: "hsl(35, 80%, 65%)",
+              fontSize: "0.9rem",
+              fontFamily: "inherit",
+              cursor: "pointer",
+              opacity: isHostingOnArcadeKit ? 0.7 : 1,
+            }}
+            id="create-on-arcadekit"
+            data-umami-event={HOST_ON_ARCADEKIT_EVENT}
+          >
+            {isHostingOnArcadeKit ? (
+              "Setting up your room on ArcadeKit…"
+            ) : (
+              <>
+                🎨 Or create it on{" "}
+                <span style={{ fontWeight: 700 }}>ArcadeKit, with themed boards</span> →
+              </>
+            )}
+          </button>
         </div>
       ) : (
         <div
