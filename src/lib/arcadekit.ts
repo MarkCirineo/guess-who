@@ -35,12 +35,14 @@ export function comingSoonUrl(feature: ComingSoonFeature, location: CtaLocation)
 }
 
 /**
- * Rule Out board packs (live). Monster Mash is free with an account; Dogs and
- * Fantasy are paid. Lands scrolled to Monster Mash, whose button starts a room
- * with that board selected.
+ * Rule Out board packs (live). Which packs are free changes with the
+ * seasons, so this lands at the top of the list rather than on one pack.
  */
 export const PACKS_EVENT = "play-packs";
 
 export function packsUrl(location: CtaLocation): string {
-  return `https://arcadekit.games/games/rule-out/packs?${utm(location)}#monster-mash`;
+  return `https://arcadekit.games/games/rule-out/packs?${utm(location)}`;
 }
+
+/** "Create it on ArcadeKit" in the home page's create step (see /api/arcadekit-room) */
+export const HOST_ON_ARCADEKIT_EVENT = "host-on-arcadekit";
