@@ -198,13 +198,14 @@ export default function HomeActions() {
             }}
             id="create-on-arcadekit"
             data-umami-event={HOST_ON_ARCADEKIT_EVENT}
+            data-umami-event-wording="keep-score"
           >
             {isHostingOnArcadeKit ? (
               "Setting up your room on ArcadeKit…"
             ) : (
               <>
                 🎨 Or create it on{" "}
-                <span style={{ fontWeight: 700 }}>ArcadeKit, with themed boards</span> →
+                <span style={{ fontWeight: 700 }}>ArcadeKit, with themed boards & win streaks</span> →
               </>
             )}
           </button>
