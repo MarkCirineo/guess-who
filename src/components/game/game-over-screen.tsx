@@ -26,7 +26,13 @@ const cardStyle: CSSProperties = {
 /**
  * Moves both players into a fresh Rule Out room on ArcadeKit: the clicker
  * goes straight there, the opponent gets an invite card in its place.
+ * The pitch is new boards plus keeping score: ArcadeKit keeps win
+ * streaks and head-to-head records for signed-in players (accounts are
+ * optional, and a record against someone needs both signed in), so the
+ * wording says "with a free account" and never that a score carries over.
+ * `data-umami-event-wording` tells this wording's clicks from the old one.
  */
+const REMATCH_WORDING = "keep-score";
 function ArcadeKitRematch({ game }: { game: GameData }) {
   const invite = game.arcadekitInvite;
   const opponentHere = game.opponent?.connected !== false;
@@ -42,9 +48,10 @@ function ArcadeKitRematch({ game }: { game: GameData }) {
         }}
         id="arcadekit-handoff-join"
         data-umami-event="arcadekit-handoff-join"
+        data-umami-event-wording={REMATCH_WORDING}
       >
         <span style={{ fontSize: "0.8rem", opacity: 0.85 }}>
-          🎨 {invite.fromName} started a rematch with new boards
+          🎨 {invite.fromName} started a rematch with new boards. Keep score with a free account
         </span>
         <span style={{ fontWeight: 700, fontSize: "1rem" }}>
           Join {invite.fromName} on ArcadeKit →
@@ -62,6 +69,7 @@ function ArcadeKitRematch({ game }: { game: GameData }) {
       style={{ ...cardStyle, opacity: loading ? 0.7 : 1 }}
       id="arcadekit-handoff"
       data-umami-event="arcadekit-handoff"
+      data-umami-event-wording={REMATCH_WORDING}
       onMouseEnter={(e) => {
         e.currentTarget.style.background = "hsla(35, 80%, 50%, 0.15)";
         e.currentTarget.style.borderColor = "hsla(35, 80%, 50%, 0.35)";
@@ -72,14 +80,14 @@ function ArcadeKitRematch({ game }: { game: GameData }) {
       }}
     >
       <span style={{ fontWeight: 700 }}>
-        {loading ? "Setting up your room…" : "🎨 Rematch with new boards on ArcadeKit →"}
+        {loading ? "Setting up your room…" : "🎨 Rematch on ArcadeKit: new boards & keep score →"}
       </span>
       <span style={{ fontSize: "0.75rem", opacity: 0.8 }}>
         {game.arcadekitHandoff === "failed"
           ? "Couldn't set that up. Tap to try again."
           : opponentHere && game.opponent
-            ? `Monsters, dogs, fantasy & more · ${game.opponent.name} comes with you`
-            : "Monsters, dogs, fantasy & more"}
+            ? `${game.opponent.name} comes with you · win streaks and your record against ${game.opponent.name} with free accounts`
+            : "Themed boards · win streaks and records with a free account"}
       </span>
     </button>
   );
